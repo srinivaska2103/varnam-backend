@@ -156,9 +156,14 @@ export const subscriptionService = {
     }
 
     const now = new Date();
-    const isWithinBillingPeriod = Boolean(entitlement.ends_at && new Date(entitlement.ends_at) > now);
-    const isGracePeriodCancelled = entitlement.status === 'CANCELLED' && isWithinBillingPeriod;
-    const isActive = ['ACTIVE', 'TRIAL'].includes(entitlement.status) || isGracePeriodCancelled;
+    const hasEndDate = Boolean(entitlement.ends_at);
+    const isWithinBillingPeriod = hasEndDate ? new Date(entitlement.ends_at) > now : true;
+    const isExpired = hasEndDate && !isWithinBillingPeriod;
+    const isGracePeriodCancelled = entitlement.status === 'CANCELLED' && !isExpired;
+    const effectiveStatus = isExpired && ['ACTIVE', 'TRIAL', 'CANCELLED'].includes(entitlement.status)
+      ? 'EXPIRED'
+      : entitlement.status;
+    const isActive = (['ACTIVE', 'TRIAL'].includes(effectiveStatus) && !isExpired) || isGracePeriodCancelled;
     
     const isPremium = plan?.code === 'EXCLUSIVE_LIFETIME';
     const isGrowth = plan?.code === 'GROWTH_MONTHLY';
@@ -183,8 +188,8 @@ export const subscriptionService = {
       businessId: b.id,
       businessName: b.name,
       hasActiveSubscription: isActive,
-      status: entitlement.status,
-      subscriptionStatus: entitlement.status,
+      status: effectiveStatus,
+      subscriptionStatus: effectiveStatus,
       isCancelledGracePeriod: isGracePeriodCancelled,
       planCode: plan?.code || null,
       planName: plan?.name || 'No Active Plan',
