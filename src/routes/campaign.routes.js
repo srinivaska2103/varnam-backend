@@ -18,7 +18,7 @@ const router = Router();
 // Campaigns (outbound mass messaging) is strictly restricted to OWNER / MANAGER
 router.use(authenticate);
 router.use(requireBusinessMembership(['OWNER', 'MANAGER']));
-router.use(requireEntitlement('NOTIFICATIONS'));
+router.use(requireEntitlement('WHATSAPP_AUTOMATION'));
 
 router.get('/', campaignController.listCampaigns);
 router.get('/whatsapp-templates', campaignController.getWhatsAppTemplates);

@@ -72,14 +72,25 @@ export const razorpayService = {
       throw ApiError.badRequest('The Premium plan (₹29,999) requires no online checkout. Please Contact Sales.');
     }
 
-    if (!['BASIC_MONTHLY', 'GROWTH_MONTHLY'].includes(planCode)) {
-      throw ApiError.badRequest('Invalid recurring plan code. Allowed: BASIC_MONTHLY, GROWTH_MONTHLY');
+    if (!['STARTER_MONTHLY', 'BASIC_MONTHLY', 'GROWTH_MONTHLY'].includes(planCode)) {
+      throw ApiError.badRequest('Invalid recurring plan code. Allowed: STARTER_MONTHLY, BASIC_MONTHLY, GROWTH_MONTHLY');
     }
 
-    const [membership, plan] = await Promise.all([
+    const [membership, plan, existingEntitlement] = await Promise.all([
       this.verifyBusinessManager(businessId, userId),
       prisma.plans.findUnique({ where: { code: planCode } }),
+      prisma.business_entitlements.findUnique({ where: { business_id: businessId } }),
     ]);
+
+    if (
+      existingEntitlement &&
+      existingEntitlement.status === 'ACTIVE' &&
+      (!existingEntitlement.ends_at || new Date(existingEntitlement.ends_at) > new Date())
+    ) {
+      throw ApiError.badRequest(
+        'Your current subscription is still active. You can upgrade to another plan after your current subscription expires.'
+      );
+    }
 
     const business = membership.businesses;
     const user = membership.users;
@@ -88,11 +99,13 @@ export const razorpayService = {
       throw ApiError.badRequest('Selected subscription plan is inactive');
     }
 
-    const basePriceRupees = Number(plan.price_paise) / 100;
-    // Add 2% transaction fee (₹11.98 for 599 -> ₹610.98; ₹19.98 for 999 -> ₹1018.98)
-    const transactionFeeRupees = Math.round(basePriceRupees * 0.02 * 100) / 100;
-    const priceRupees = Math.round((basePriceRupees + transactionFeeRupees) * 100) / 100;
-    const amountPaise = BigInt(Math.round(priceRupees * 100));
+    const basePaise = Number(plan.price_paise);
+    // Razorpay processing fee (2.15%) + 18% GST on processing fee, calculated in integer paise
+    const processingFeePaise = Math.round((basePaise * 215) / 10000);
+    const gstPaise = Math.round((processingFeePaise * 18) / 100);
+    const totalPaise = basePaise + processingFeePaise + gstPaise;
+    const priceRupees = Number((totalPaise / 100).toFixed(2));
+    const amountPaise = BigInt(totalPaise);
 
     const customerPhone = user.phone || business.business_phone || '9999999999';
     const cleanPhone = customerPhone.replace(/\D/g, '').slice(-10) || '9999999999';
@@ -119,8 +132,8 @@ export const razorpayService = {
             plan_code: plan.code,
             user_id: user.id,
             is_subscription: 'true',
-            base_price: String(basePriceRupees),
-            transaction_fee: String(transactionFeeRupees),
+            base_price: (basePaise / 100).toFixed(2),
+            transaction_fee: ((processingFeePaise + gstPaise) / 100).toFixed(2),
             total_amount: String(priceRupees),
           },
         };
@@ -179,7 +192,15 @@ export const razorpayService = {
         amount_paise: amountPaise,
         currency: 'INR',
         status: 'PENDING',
-        rzp_raw_response: rawResponse,
+        rzp_raw_response: {
+          ...rawResponse,
+          feeBreakdown: {
+            basePaise,
+            processingFeePaise,
+            gstPaise,
+            totalPaise,
+          },
+        },
       },
     });
 
@@ -191,6 +212,12 @@ export const razorpayService = {
       keyId: getRazorpayKeyId(),
       amount: Number(amountPaise), // Razorpay Standard Checkout takes amount in paise
       amountRupees: priceRupees,
+      feeBreakdown: {
+        baseRupees: Number((basePaise / 100).toFixed(2)),
+        processingFeeRupees: Number((processingFeePaise / 100).toFixed(2)),
+        gstRupees: Number((gstPaise / 100).toFixed(2)),
+        totalRupees: priceRupees,
+      },
       currency: 'INR',
       planName: plan.name,
       planCode: plan.code,

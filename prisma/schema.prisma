@@ -1355,6 +1355,7 @@ enum payment_status {
 }
 
 enum plan_code {
+  STARTER_MONTHLY
   BASIC_MONTHLY
   GROWTH_MONTHLY
   EXCLUSIVE_LIFETIME

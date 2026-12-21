@@ -167,7 +167,7 @@ export const subscriptionService = {
     
     const isPremium = plan?.code === 'EXCLUSIVE_LIFETIME';
     const isGrowth = plan?.code === 'GROWTH_MONTHLY';
-    const isStarter = plan?.code === 'BASIC_MONTHLY';
+    const isStarter = plan?.code === 'BASIC_MONTHLY' || plan?.code === 'STARTER_MONTHLY';
 
     // Parse scheduled plan changes stored in entitlement notes if available
     let scheduledChange = null;
@@ -400,6 +400,19 @@ export const subscriptionService = {
 
     if (!targetPlan || !targetPlan.is_active) {
       throw ApiError.badRequest('Requested subscription plan is invalid or inactive');
+    }
+
+    const existingEntitlement = await prisma.business_entitlements.findUnique({
+      where: { business_id: businessId },
+    });
+    if (
+      existingEntitlement &&
+      existingEntitlement.status === 'ACTIVE' &&
+      (!existingEntitlement.ends_at || new Date(existingEntitlement.ends_at) > new Date())
+    ) {
+      throw ApiError.badRequest(
+        'Your current subscription is still active. You can upgrade to another plan after your current subscription expires.'
+      );
     }
 
     // Upsert entitlement for this business

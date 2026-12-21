@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { businessController } from '../controllers/business.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { requireBusinessMembership } from '../middleware/business.middleware.js';
+import { requireEntitlement } from '../middleware/entitlement.middleware.js';
 import { validateRequest } from '../middleware/validate.js';
 import { createBusinessSchema, updateBusinessSchema } from '../validators/business.validator.js';
 import { createStudioUserSchema, resetStudioUserPasswordSchema } from '../validators/auth.validator.js';
@@ -51,6 +52,7 @@ router.get(
 router.post(
   '/:businessId/users',
   requireBusinessMembership(['OWNER', 'MANAGER']),
+  requireEntitlement('WHATSAPP_AUTOMATION'),
   validateRequest(createStudioUserSchema),
   businessController.createStudioUser
 );
@@ -58,12 +60,14 @@ router.post(
 router.patch(
   '/:businessId/users/:userId/status',
   requireBusinessMembership(['OWNER', 'MANAGER']),
+  requireEntitlement('WHATSAPP_AUTOMATION'),
   businessController.toggleStudioUserStatus
 );
 
 router.post(
   '/:businessId/users/:userId/reset-password',
   requireBusinessMembership(['OWNER', 'MANAGER']),
+  requireEntitlement('WHATSAPP_AUTOMATION'),
   validateRequest(resetStudioUserPasswordSchema),
   businessController.resetStudioUserPassword
 );
@@ -71,6 +75,7 @@ router.post(
 router.delete(
   '/:businessId/users/:userId',
   requireBusinessMembership(['OWNER', 'MANAGER']),
+  requireEntitlement('WHATSAPP_AUTOMATION'),
   businessController.deleteStudioUser
 );
 

@@ -71,7 +71,7 @@ export const subscriptionController = {
       }
 
       let result;
-      if (planCode === 'BASIC_MONTHLY' || planCode === 'GROWTH_MONTHLY') {
+      if (planCode === 'STARTER_MONTHLY' || planCode === 'BASIC_MONTHLY' || planCode === 'GROWTH_MONTHLY') {
         result = await razorpayService.initiateRecurringSubscription(businessId, req.user.id, planCode, returnUrl);
       } else {
         return ApiResponse.error(res, {

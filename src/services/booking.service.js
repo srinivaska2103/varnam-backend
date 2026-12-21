@@ -327,7 +327,7 @@ export const bookingService = {
 
           // 3. WhatsApp Template 3: Booking Confirmation to Customer
           if (result.customer && result.customer.phone) {
-            const studioPhone = business.whatsapp_phone || business.business_phone || '';
+            const studioPhone = biz?.whatsapp_phone || biz?.business_phone || '';
             const waBookingParams = {
               customer_name: result.customer.full_name,
               studio_name: bizName,
@@ -923,7 +923,7 @@ export const bookingService = {
             });
 
             if (!isOptedOut) {
-              const studioPhone = business.whatsapp_phone || business.business_phone || '';
+              const studioPhone = biz?.whatsapp_phone || biz?.business_phone || '';
               const waPaymentReminderParams = {
                 customer_name: updatedBooking.customer.full_name,
                 studio_name: bizName,

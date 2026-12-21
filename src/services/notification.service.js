@@ -71,7 +71,14 @@ export const notificationService = {
     const job = await prisma.notification_jobs.findUnique({
       where: { id: jobId },
       include: {
-        businesses: { select: { id: true, name: true, business_email: true } },
+        businesses: {
+          select: {
+            id: true,
+            name: true,
+            business_email: true,
+            business_entitlements: { include: { plans: { select: { code: true } } } },
+          },
+        },
         bookings: { select: { id: true, status: true } },
         consultations: { select: { id: true, status: true } },
       },
@@ -79,6 +86,15 @@ export const notificationService = {
 
     if (!job || job.status === 'SENT' || job.status === 'CANCELLED') {
       return job;
+    }
+
+    // Starter (₹299) plan does not include automated WhatsApp or Email notifications
+    const planCode = job.businesses?.business_entitlements?.plans?.code;
+    if (planCode === 'STARTER_MONTHLY' && (job.channel === 'WHATSAPP' || job.channel === 'EMAIL')) {
+      return prisma.notification_jobs.update({
+        where: { id: jobId },
+        data: { status: 'CANCELLED', error_message: 'Automated WhatsApp & Email notifications are not included in the Starter (₹299) plan' },
+      });
     }
 
     // Safety checks: If associated booking or consultation was cancelled, cancel notification
